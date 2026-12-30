@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>비트 스튜디오</title>
+<meta name="claude:search" content="비트 샘플러, 피아노(신스 음색), 드럼을 한곳에서 연주하는 웹 음악 도구. Koala Sampler처럼 마이크 소리를 패드에 녹음하고 자르고 시퀀스로 비트를 만들며 연주를 MP3 파일로 저장한다. Groovebox, beat maker, DAW.">
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);--bg:#d9dde3;--panel:#eef0f3;--ink:#1c2230;--line:#aab2bf;--pad:#fff;--hot:#e0452b;--acc:#2456d6;--on:#fff;color-scheme:light}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#161a22;--panel:#222835;--ink:#e8ebf2;--line:#465064;--pad:#2d3545;--hot:#ff6a4d;--acc:#7da2ff;--on:#111623;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#161a22;--panel:#222835;--ink:#e8ebf2;--line:#465064;--pad:#2d3545;--hot:#ff6a4d;--acc:#7da2ff;--on:#111623;color-scheme:dark}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px system-ui,"Apple SD Gothic Neo","Malgun Gothic",sans-serif}
+main{max-width:900px;margin:auto;padding:12px}h1{font-size:22px;margin:4px 0 10px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+button,select,.file{font:inherit;color:var(--ink);background:var(--pad);border:1px solid var(--line);border-radius:6px;padding:8px 12px;cursor:pointer}
+button.on{background:var(--acc);color:var(--on)}button.rec{background:var(--hot);color:var(--on)}
+section{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px;display:none}section.show{display:block}
+.pads{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}.pad{height:68px;touch-action:none;border-bottom:4px solid var(--line)}.pad.hit{background:var(--acc);color:var(--on)}
+.scroll{overflow-x:auto}.seq{min-width:600px}.seq>div{display:grid;grid-template-columns:90px repeat(16,1fr);gap:3px;margin:3px 0;align-items:center;font-size:12px}
+.seq button{height:26px;padding:0;border-radius:3px}.seq button:nth-of-type(4n+1){border-left:3px solid var(--ink)}.seq button.now{outline:2px solid var(--hot)}
+.keys{display:flex;height:170px;position:relative;min-width:600px;touch-action:none}
+.key{flex:1;background:#fff;color:#333;border-radius:0 0 6px 6px;display:flex;align-items:flex-end;justify-content:center;padding:4px}
+.key.black{position:absolute;width:4.4%;height:62%;background:#1c2230;color:#fff;z-index:2}.key.hit{background:var(--acc)}
+.neck{min-width:640px}.str{display:grid;grid-template-columns:repeat(13,1fr)}
+.str button{border-radius:0;border-width:0 3px 0 0;background:linear-gradient(transparent 47%,var(--ink) 47% 53%,transparent 53%);height:36px;font-size:12px}.str button:first-child{border-right-width:8px}.str button.hit{background-color:var(--acc);color:var(--on)}
+ul{list-style:none;padding:0}li{margin:6px 0;display:flex;flex-wrap:wrap;gap:8px;align-items:center}audio{height:34px;max-width:100%}
+input[type=range]{width:110px}#msg{color:var(--hot);min-height:1.4em}
+.koala,.mode .pads{max-width:520px;margin:auto}.koala .pad{height:auto;aspect-ratio:1;border-radius:14px}.koala .sel{outline:3px solid var(--hot)}.drums .pad{height:120px}.drums{grid-template-columns:repeat(3,1fr)}canvas{width:100%;height:90px;background:var(--pad);border-radius:6px}.steps{display:grid;grid-template-columns:repeat(16,1fr);gap:2px;margin:4px 0}.steps button{height:32px;padding:0}.steps button:nth-child(4n+1){border-left:3px solid var(--ink)}.steps .now{outline:2px solid var(--hot)}[hidden]{display:none!important}
+#sampler:not(.editing) #edit,#sampler.editing .po{display:none!important}
+.big button{flex:1;min-height:48px;font-weight:700}input[type=text]{font:inherit;font-size:16px;padding:8px;width:11em;color:var(--ink);background:var(--pad);border:1px solid var(--line);border-radius:6px}
+button,.file{min-height:44px;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}.pad{overflow:hidden;overflow-wrap:anywhere}.seq button,.steps button{min-height:0}
+@media(max-width:600px){main{padding:6px}section{padding:8px}.pads{gap:6px}.koala .pad{padding:4px;font-size:13px}#edit label{display:flex;width:100%;gap:8px;align-items:center}#edit input[type=range]{flex:1;height:36px}.steps{grid-template-columns:repeat(8,1fr)}.steps button{height:40px}}
+</style></head><body><main>
+<h1>비트 스튜디오</h1>
+<div class="row"><label>음량 <input type="range" id="vol" min="0" max="1" step=".05" value=".8"></label></div>
+<div class="row"><button id="rec">● 연주 녹음</button><span id="time"></span></div>
+<div id="msg" role="status"></div>
+<div class="row" id="tabs"></div>
+<section id="sampler">
+<div class="row big" id="views"><button class="on">▶ 녹음·재생</button><button>✏️ 편집</button></div>
+<div class="row"><button id="bankA" class="on">A 샘플 소리</button><button id="bankB">B 녹음 소리</button><button id="mic" class="po">🎤 녹음</button><label class="file po">파일 넣기<input type="file" id="file" accept="audio/*" hidden></label></div>
+<div class="pads koala" id="padsS"></div>
+<div class="row po" id="modes"><button data-m="seq" class="on">시퀀스</button><button data-m="keysm">건반</button><button data-m="perf">퍼폼</button></div>
+<div id="edit"><div class="row"><label class="wide">이름 <input type="text" id="nm" maxlength="12"></label><span id="info"></span></div><canvas id="cv" width="800" height="90"></canvas>
+<div class="row"><label>시작 <input type="range" id="es" min="0" max=".99" step=".005"></label><label>끝 <input type="range" id="ee" min=".01" max="1" step=".005"></label><label>음높이 <input type="range" id="ep" min="-24" max="24" step="1"></label><label>크기 <input type="range" id="eg" min="0" max="2" step=".05"></label></div>
+<div class="row"><button id="rv">뒤집기</button><button id="lp">누르는 동안 반복</button><button id="chop">8조각 초핑 → B</button><button id="savePad">소리 저장</button></div></div>
+<div class="mode po" id="seq"><div class="row"><button id="play">▶ 재생</button><button id="srec">패드 연주 입력</button><button id="clr">전부 지우기</button><label>마디 <select id="bars"><option>1</option><option selected>2</option><option>4</option></select></label><label>BPM <input type="range" id="bpm" min="60" max="180" value="90"> <b id="bv">90</b></label></div>
+<p>선택한 패드의 박자 (한 줄이 1마디)</p><div id="grid"></div></div>
+<div class="mode po" id="keysm" hidden><p>선택한 소리를 음계로 연주합니다.</p><div class="pads" id="chroma"></div></div>
+<div class="mode po" id="perf" hidden><p>누르고 있는 동안 효과가 걸립니다.</p><div class="pads" id="fx"></div></div></section>
+<section id="drum"><div class="pads drums" id="padsD"></div><p>숫자키 1–6으로도 칠 수 있습니다.</p></section>
+<section id="piano"><div class="row"><label>음색 <select id="wave"><option value="piano">피아노</option><option value="epiano">일렉 피아노</option><option value="sawtooth">신스 톱니파</option><option value="square">신스 사각파</option><option value="sample">샘플러에서 고른 소리</option></select></label>
+<button id="od">옥타브 −</button><b id="ov">0</b><button id="ou">옥타브 ＋</button><button id="sus">서스테인</button>
+<label>필터 <input type="range" id="cut" min="200" max="10000" value="6000"></label><label>여운 <input type="range" id="rel" min=".05" max="2" step=".05" value=".3"></label></div>
+<div class="scroll"><div class="keys" id="keys"></div></div>
+<p>아랫줄 Z~/ 는 낮은 음, 윗줄 Q~] 는 높은 음입니다(검은건반은 그 위 줄). Space 서스테인, ←→ 옥타브, ↑↓ 음색.</p></section>
+<h2 style="font-size:17px">녹음 파일</h2><ul id="list"><li>아직 녹음이 없습니다. 위의 ‘연주 녹음’을 눌러 시작하세요.</li></ul>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/lamejs@1.2.1/lame.min.js"></script>
+<script>
+const $=id=>document.getElementById(id),el=(t,p,txt,c)=>{const e=document.createElement(t);if(txt)e.textContent=txt;if(c)e.className=c;p.append(e);return e};
+const AC=new (window.AudioContext||window.webkitAudioContext)(),SR=AC.sampleRate,master=AC.createGain();master.gain.value=.8;master.connect(AC.destination);
+const bus={};for(const k of ['sampler','drum','piano']){bus[k]=AC.createGain();bus[k].connect(master)}
+const wake=()=>{if(AC.state!=='running')AC.resume()};addEventListener('pointerdown',wake,true);addEventListener('touchend',wake,true);addEventListener('keydown',wake,true);
+const say=t=>$('msg').textContent=t,mtof=m=>440*2**((m-69)/12);
+let dl=null;try{window.claude?.use('downloads').then(d=>dl=d)}catch(e){}
+function make(sec,fn){const b=AC.createBuffer(1,SR*sec|0,SR),d=b.getChannelData(0);let p=0;for(let i=0;i<d.length;i++){const t=i/SR;d[i]=fn(t,f=>Math.sin(p+=6.2832*f/SR),Math.random()*2-1)}return b}
+const E=(t,k)=>Math.exp(-t*k),sq=x=>x>0?.5:-.5;
+const drums=[['킥',make(.5,(t,o)=>o(45+110*E(t,30))*E(t,8))],['스네어',make(.3,(t,o,n)=>n*E(t,18)*.7+o(190)*E(t,25)*.5)],['닫힌 햇',make(.08,(t,o,n)=>n*E(t,60)*.4)],['열린 햇',make(.4,(t,o,n)=>n*E(t,9)*.3)],['탐',make(.4,(t,o)=>o(90+80*E(t,12))*E(t,9))],['크래시',make(1.4,(t,o,n)=>n*E(t,3)*.35)]];
+const samples=[['클랩',make(.3,(t,o,n)=>n*(t<.04?E(t%.013,200):E(t-.04,22))*.6)],['카우벨',make(.3,t=>(sq(Math.sin(3393*t))+sq(Math.sin(5089*t)))*E(t,14)*.4)],['보이스',make(.5,(t,o)=>(o(220)+Math.sin(t*4400)*.5+Math.sin(t*7100)*.25)*E(t,7)*.35)],['레이저',make(.3,(t,o)=>o(150+1800*E(t,18))*E(t,10)*.6)],['붐',make(.9,(t,o)=>Math.tanh(o(55)*3)*E(t,4)*.7)],['림',make(.1,(t,o,n)=>(o(1700)+n*.3)*E(t,70)*.6)],['스크래치',make(.35,(t,o,n)=>(o(300+900*Math.abs(Math.sin(t*28)))*.4+n*.15)*E(t,6))],['코드 스탭',make(.6,t=>(Math.sin(1382*t)+Math.sin(1647*t)+Math.sin(2072*t))*E(t,6)*.22)]];
+function hit(buf,out,when=0,rate=1){if(!buf)return;const s=AC.createBufferSource();s.buffer=buf;s.playbackRate.value=rate;s.connect(out);s.start(when);return s}
+function flash(b){b.classList.add('hit');setTimeout(()=>b.classList.remove('hit'),120)}
+const slot=(n,buf)=>({n,buf,s:0,e:1,pitch:0,vol:1,rev:false,loop:false});
+const A=[...samples,...drums].map(x=>slot(...x)).concat(slot('저음',make(.6,(t,o)=>o(82)*E(t,5)*.7)),slot('삐',make(.2,(t,o)=>o(880)*E(t,12)*.4)));
+const B=Array.from({length:16},(_,i)=>slot('B'+(i+1),null));
+let bank=A,sel=A[0],stream=null,taking=null;
+const pre=AC.createGain(),flt=AC.createBiquadFilter(),sh=AC.createWaveShaper(),gate=AC.createGain(),dly=AC.createDelay(1),send=AC.createGain(),fb=AC.createGain(),live=new Set();
+flt.frequency.value=20000;send.gain.value=0;fb.gain.value=.55;dly.delayTime.value=.25;
+pre.connect(flt).connect(sh).connect(gate).connect(bus.sampler);gate.connect(send).connect(dly).connect(bus.sampler);dly.connect(fb).connect(dly);
+function reversed(b){const r=AC.createBuffer(1,b.length,b.sampleRate);r.getChannelData(0).set(b.getChannelData(0).slice().reverse());return r}
+let solo=null,editing=false;
+function play(p,when=0,semi=0,hold=false){if(!p.buf)return;if(p.rev&&p.rsrc!==p.buf){p.rb=reversed(p.buf);p.rsrc=p.buf}
+const b=p.rev?p.rb:p.buf,s=AC.createBufferSource(),g=AC.createGain(),from=p.s*b.duration,to=Math.max(p.e,p.s+.01)*b.duration;s.buffer=b;s.playbackRate.value=2**((p.pitch+semi)/12);g.gain.value=p.vol;s.connect(g).connect(pre);
+if(p.loop&&hold){s.loop=true;s.loopStart=from;s.loopEnd=to;s.start(when,from)}else s.start(when,from,to-from);if(when){try{p.sq?.stop(when)}catch(e){}p.sq=s}else{stop(solo);solo=s}live.add(s);s.onended=()=>live.delete(s);return s}
+function press(b,down,up){b.style.touchAction='none';let v;const end=()=>{if(v!==undefined){up?.(v);v=undefined;b.classList.remove('hit')}};b.onpointerdown=e=>{b.setPointerCapture(e.pointerId);b.classList.add('hit');v=down()??null};b.onpointerup=b.onpointercancel=b.onlostpointercapture=end;b.onclick=e=>{if(!e.detail){const x=down()??null;setTimeout(()=>up?.(x),300)}}}
+const stop=src=>{try{src?.stop()}catch(e){}};
+let pat=Array.from({length:64},()=>new Set()),timer=null,next=0,tick=0,input=false,skip=new Set();
+const len=()=>16*$('bars').value,dur=()=>15/$('bpm').value;
+function capture(p){if(!timer||!input||!p.buf)return;const a=Math.max(0,tick+Math.round((AC.currentTime-next)/dur()));pat[a%len()].add(p);if(a>=tick)skip.add(a);drawGrid()}
+function padDown(p,b){sel=p;[...$('padsS').children].forEach(x=>x.classList.toggle('sel',x===b));drawEdit();drawGrid();
+if(!p.buf){say(editing?'빈 패드입니다. 녹음·재생 화면에서 소리를 넣으세요.':'빈 패드입니다. ‘녹음’을 누르거나 파일을 넣으세요.');return}
+say('');if(!editing)capture(p);return{src:play(p,0,0,true),loop:p.loop}}
+function padUp(v){if(v?.loop)stop(v.src)}
+function drawPads(){const box=$('padsS');box.textContent='';bank.forEach(p=>{const b=el('button',box,p.buf?p.n:p.n+' ＋','pad'+(p===sel?' sel':''));press(b,()=>padDown(p,b),padUp)});drawEdit()}
+function drawEdit(){const c=$('cv'),x=c.getContext('2d');x.clearRect(0,0,800,90);if(sel.buf){const d=sel.buf.getChannelData(0),w=d.length/800;x.fillStyle=getComputedStyle(document.body).color;for(let i=0;i<800;i++){let m=0;for(let j=i*w|0;j<(i+1)*w;j+=4)m=Math.max(m,Math.abs(d[j]||0));x.globalAlpha=i/800>=sel.s&&i/800<=sel.e?1:.25;const k=sel.rev?799-i:i;x.fillRect(k,45-m*44,1,m*88+1)}x.globalAlpha=1}
+if(document.activeElement!==$('nm'))$('nm').value=sel.n;$('info').textContent=sel.buf?'길이 '+((Math.max(sel.e,sel.s+.01)-sel.s)*sel.buf.duration/2**(sel.pitch/12)).toFixed(2)+'초 · 음높이 '+(sel.pitch>0?'+':'')+sel.pitch:'빈 패드';$('es').value=sel.s;$('ee').value=sel.e;$('ep').value=sel.pitch;$('eg').value=sel.vol;$('rv').classList.toggle('on',sel.rev);$('lp').classList.toggle('on',sel.loop)}
+for(const [id,k] of [['es','s'],['ee','e'],['ep','pitch'],['eg','vol']]){$(id).oninput=e=>{sel[k]=+e.target.value;drawEdit()};$(id).onchange=()=>play(sel)}
+$('nm').oninput=e=>{sel.n=e.target.value;const b=$('padsS').children[bank.indexOf(sel)];if(b)b.textContent=sel.buf?sel.n:sel.n+' ＋'};
+[...$('views').children].forEach((b,i)=>b.onclick=()=>{editing=i===1;if(editing){micOff();if(timer)stopSeq()}$('sampler').classList.toggle('editing',editing);[...$('views').children].forEach(x=>x.classList.toggle('on',x===b));say('');drawEdit()});
+$('rv').onclick=()=>{sel.rev=!sel.rev;drawEdit();play(sel)};$('lp').onclick=()=>{sel.loop=!sel.loop;drawEdit()};
+const region=()=>{const d=(sel.rev?reversed(sel.buf):sel.buf).getChannelData(0);return d.slice(sel.s*d.length|0,Math.max(sel.e,sel.s+.01)*d.length|0)};
+$('chop').onclick=()=>{if(!sel.buf)return say('소리가 있는 패드를 선택하세요.');const d=region(),free=B.filter(p=>!p.buf).slice(0,8);if(free.length<8)return say('B 뱅크에 빈 패드 8개가 필요합니다.');const n=d.length/8|0;free.forEach((p,i)=>{p.buf=AC.createBuffer(1,n,sel.buf.sampleRate);p.buf.getChannelData(0).set(d.subarray(i*n,(i+1)*n))});setBank(B);say('B 뱅크에 8조각을 넣었습니다.')};
+$('savePad').onclick=()=>{if(!sel.buf)return say('소리가 있는 패드를 선택하세요.');save(encode(region(),sel.buf.sampleRate),'sample-'+(sel.n.replace(/[\\/:*?"<>|]/g,'').trim()||'pad'))};
+function setBank(b){bank=b;sel=b[0];$('bankA').classList.toggle('on',b===A);$('bankB').classList.toggle('on',b===B);drawPads();drawGrid()}
+$('bankA').onclick=()=>setBank(A);$('bankB').onclick=()=>setBank(B);
+function clean(b){const d=b.getChannelData(0);let peak=0;for(const v of d)peak=Math.max(peak,Math.abs(v));if(peak<.005)return null;let a=0,z=d.length-1;while(Math.abs(d[a])<peak*.04)a++;while(Math.abs(d[z])<peak*.04)z--;a=Math.max(0,a-200);z=Math.min(d.length,z+2000);const r=AC.createBuffer(1,z-a,b.sampleRate);r.getChannelData(0).set(d.subarray(a,z).map(v=>v*.9/peak));return r}
+function micOff(){if(taking&&taking.state==='recording')taking.stop()}
+$('mic').onclick=async()=>{if(taking)return micOff();const t=bank===B?sel:B.find(p=>!p.buf);if(!t)return say('B 뱅크가 가득 찼습니다. B에서 덮어쓸 패드를 고르세요.');taking={state:'wait'};wake();
+try{const st=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false}}),m=new MediaRecorder(st),parts=[];taking=m;m.ondataavailable=e=>parts.push(e.data);
+m.onstop=async()=>{st.getTracks().forEach(x=>x.stop());taking=null;$('mic').classList.remove('rec');$('mic').textContent='🎤 녹음';try{const b=clean(await AC.decodeAudioData(await new Blob(parts,{type:m.mimeType}).arrayBuffer()));if(!b)return say('소리가 거의 들리지 않습니다. 마이크를 확인해 주세요.');Object.assign(t,{buf:b,s:0,e:1,pitch:0,vol:1,rev:false,rsrc:null});setBank(B);sel=t;drawPads();drawGrid();say(t.n+' 녹음 완료. 패드, 시퀀스, 건반, 피아노에서 쓸 수 있습니다.')}catch(e){say('녹음을 읽지 못했습니다. 다시 시도해 주세요.')}};
+m.start();setBank(B);sel=t;drawPads();$('mic').classList.add('rec');$('mic').textContent='■ 녹음 끝내기';say(t.n+'에 녹음 중입니다. 다시 누르면 끝납니다.');setTimeout(()=>{if(m.state==='recording')m.stop()},10000)}catch(e){taking=null;say('마이크를 쓸 수 없습니다. 권한을 허용하고 다시 누르거나 ‘파일 넣기’를 사용하세요.')}};
+$('file').onchange=async e=>{const f=e.target.files[0];if(!f)return;const p=sel;try{p.buf=await AC.decodeAudioData(await f.arrayBuffer());p.s=0;p.e=1;drawPads();say(p.n+' 패드에 파일을 넣었습니다.')}catch(x){say('이 오디오 형식은 읽을 수 없습니다.')}e.target.value=''};
+function drawGrid(now=-1){const g=$('grid');g.textContent='';for(let r=0;r<$('bars').value;r++){const row=el('div',g,'','steps');for(let i=r*16;i<r*16+16;i++){const b=el('button',row,'',(pat[i].has(sel)?'on':'')+(i===now?' now':''));b.setAttribute('aria-label',(i+1)+'번째 칸');b.onclick=()=>{pat[i].has(sel)?pat[i].delete(sel):pat[i].add(sel);drawGrid()}}}}
+function mark(now){const all=$('grid').querySelectorAll('button');all.forEach((b,i)=>b.classList.toggle('now',i===now))}
+function stopSeq(){clearInterval(timer);timer=null;skip.clear();$('play').textContent='▶ 재생';mark(-1)}
+$('play').onclick=()=>{wake();if(timer)return stopSeq();tick=0;next=AC.currentTime+.05;$('play').textContent='■ 정지';timer=setInterval(()=>{while(next<AC.currentTime+.1){const i=tick%len();if(!skip.delete(tick))pat[i].forEach(p=>play(p,next));setTimeout(()=>{if(timer)mark(i)},Math.max(0,(next-AC.currentTime)*1000));next+=dur();tick++}},25)};
+$('srec').onclick=()=>{input=!input;$('srec').classList.toggle('on',input);if(input&&!timer)$('play').click()};
+$('clr').onclick=()=>{pat.forEach(x=>x.clear());drawGrid()};$('bars').onchange=()=>drawGrid();$('bpm').oninput=e=>$('bv').textContent=e.target.value;
+[...$('modes').children].forEach(b=>b.onclick=()=>{[...$('modes').children].forEach(x=>x.classList.toggle('on',x===b));document.querySelectorAll('.mode').forEach(m=>m.hidden=m.id!==b.dataset.m)});
+['도','도#','레','레#','미','파','파#','솔','솔#','라','라#','시','높은 도'].forEach((n,i)=>press(el('button',$('chroma'),n,'pad'),()=>play(sel,0,i,true)??null,v=>{if(sel.loop)stop(v)}));
+const crush=Float32Array.from({length:1024},(_,i)=>Math.round((i/511.5-1)*4)/4);let stut;
+const set=(f,type)=>{flt.type=type;flt.frequency.value=f};
+for(const [n,onFx,offFx] of [['먹먹하게',()=>set(500,'lowpass'),()=>set(20000,'lowpass')],['얇게',()=>set(2500,'highpass'),()=>set(20000,'lowpass')],['비트 크러시',()=>sh.curve=crush,()=>sh.curve=null],['에코',()=>{dly.delayTime.value=dur()*3;send.gain.value=.7},()=>send.gain.value=0],['끊기',()=>{let o=1;stut=setInterval(()=>gate.gain.value=o^=1,dur()*500)},()=>{clearInterval(stut);gate.gain.value=1}],['테이프 멈춤',()=>live.forEach(s=>s.playbackRate.linearRampToValueAtTime(.05,AC.currentTime+.8)),()=>live.forEach(stop)]])press(el('button',$('fx'),n,'pad'),onFx,offFx);
+drawPads();
+[[8,[0,7,8,10,16,23,24,26]],[0,[4,12,20,28]],[10,[0,2,4,6,8,10,12,14,16,18,20,22,24,26,28,30]]].forEach(([k,a])=>a.forEach(i=>pat[i].add(A[k])));drawGrid();
+drums.forEach(d=>press(el('button',$('padsD'),d[0],'pad'),()=>{hit(d[1],bus.drum)}));
+const held={},keyEls=[],N=32;let octv=0,sustain=false;const pending=new Set();
+const wv=h=>AC.createPeriodicWave(new Float32Array(h.length+1),Float32Array.from([0,...h])),waves={piano:wv([1,.5,.3,.18,.1,.07,.04]),epiano:wv([1,.1,.05,.25,0,0,.08])};
+function on(n){pending.delete(n);if(held[n])off(n,true);const type=$('wave').value,t=AC.currentTime,f=AC.createBiquadFilter(),g=AC.createGain(),semi=n+12*octv;let o;f.frequency.value=$('cut').value;
+if(type==='sample'){if(!sel.buf)return say('샘플러에서 소리가 있는 패드를 먼저 고르세요.');o=AC.createBufferSource();o.buffer=sel.buf;o.playbackRate.value=2**((semi-12)/12);g.gain.value=.7}
+else{o=AC.createOscillator();waves[type]?o.setPeriodicWave(waves[type]):o.type=type;o.frequency.value=mtof(48+semi);g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(waves[type]?.35:.15,t+.008);if(waves[type])g.gain.setTargetAtTime(0,t+.01,.9)}
+o.connect(f).connect(g).connect(bus.piano);o.start();held[n]={o,g};keyEls[n].classList.add('hit')}
+function off(n,force){const v=held[n];if(!v)return;if(sustain&&!force){pending.add(n);return}delete held[n];const t=AC.currentTime,r=force===true?.03:+$('rel').value;v.g.gain.cancelScheduledValues(t);v.g.gain.setValueAtTime(v.g.gain.value,t);v.g.gain.linearRampToValueAtTime(0,t+r);v.o.stop(t+r+.05);keyEls[n].classList.remove('hit')}
+const allOff=()=>{Object.keys(held).forEach(n=>off(n,true));pending.clear()};
+function setSus(x){sustain=x;$('sus').classList.toggle('on',x);if(!x){pending.forEach(n=>off(n));pending.clear()}}
+function setOct(d){allOff();octv=Math.max(-2,Math.min(2,octv+d));$('ov').textContent=octv}
+$('od').onclick=()=>setOct(-1);$('ou').onclick=()=>setOct(1);$('sus').onclick=()=>setSus(!sustain);
+const map={};'KeyZ KeyS KeyX KeyD KeyC KeyV KeyG KeyB KeyH KeyN KeyJ KeyM Comma KeyL Period Semicolon Slash'.split(' ').forEach((c,i)=>map[c]=i);'KeyQ Digit2 KeyW Digit3 KeyE KeyR Digit5 KeyT Digit6 KeyY Digit7 KeyU KeyI Digit9 KeyO Digit0 KeyP BracketLeft Equal BracketRight'.split(' ').forEach((c,i)=>map[c]=i+12);
+const whites=19;let white=0;for(let n=0;n<N;n++){const blk=[1,3,6,8,10].includes(n%12),k=el('button',$('keys'),'','key'+(blk?' black':''));if(blk){k.style.width='3.4%';k.style.left=(white/whites*100-1.7)+'%'}else white++;keyEls[n]=k;k.setAttribute('aria-label','건반 '+(n+1));k.onpointerdown=()=>on(n);k.onpointerup=k.onpointerleave=k.onpointercancel=()=>off(n)}
+let cur='sampler';
+for(const [id,n] of [['sampler','비트 샘플러'],['piano','피아노'],['drum','드럼']]){const b=el('button',$('tabs'),n);b.onclick=()=>{cur=id;if(id!=='sampler'){stopSeq();micOff()}allOff();setSus(false);document.querySelectorAll('section').forEach(s=>s.classList.toggle('show',s.id===id));[...$('tabs').children].forEach(x=>x.classList.toggle('on',x===b))}}
+$('tabs').firstChild.click();
+const padKeys=['Digit1','Digit2','Digit3','Digit4','KeyQ','KeyW','KeyE','KeyR','KeyA','KeyS','KeyD','KeyF','KeyZ','KeyX','KeyC','KeyV'],down={};
+addEventListener('keydown',e=>{if(e.ctrlKey||e.metaKey||e.altKey||e.target.type==='text')return;const c=e.code;
+if(cur==='piano'){const sl=$('wave');if(c in map||c==='Space'||c.startsWith('Arrow')){e.preventDefault();if(e.repeat)return;if(c in map)on(map[c]);else if(c==='Space')setSus(true);else if(c==='ArrowLeft')setOct(-1);else if(c==='ArrowRight')setOct(1);else{allOff();sl.selectedIndex=(sl.selectedIndex+(c==='ArrowUp'?sl.length-1:1))%sl.length}}return}
+if(e.repeat)return;const i=padKeys.indexOf(c);if(cur==='sampler'&&i>=0)down[c]=padDown(bank[i],$('padsS').children[i]);const d=+c.replace('Digit','')-1;if(cur==='drum'&&drums[d])hit(drums[d][1],bus.drum)});
+addEventListener('keyup',e=>{if(e.code in map)off(map[e.code]);if(e.code==='Space'&&cur==='piano'){e.preventDefault();setSus(false)}if(down[e.code]){padUp(down[e.code]);delete down[e.code]}});
+addEventListener('blur',()=>{setSus(false);allOff()});
+function encode(data,rate){const pcm=Int16Array.from(data,v=>Math.max(-1,Math.min(1,v))*32767);
+if(window.lamejs){const sr=[44100,48000,32000].includes(rate)?rate:44100,enc=new lamejs.Mp3Encoder(1,sr,128),out=[];for(let i=0;i<pcm.length;i+=1152)out.push(new Int8Array(enc.encodeBuffer(pcm.subarray(i,i+1152))));out.push(new Int8Array(enc.flush()));return{blob:new Blob(out,{type:'audio/mpeg'}),ext:'mp3'}}
+const h=new DataView(new ArrayBuffer(44)),w=(o,s)=>[...s].forEach((c,i)=>h.setUint8(o+i,c.charCodeAt(0)));w(0,'RIFF');h.setUint32(4,36+pcm.length*2,true);w(8,'WAVEfmt ');h.setUint32(16,16,true);h.setUint16(20,1,true);h.setUint16(22,1,true);h.setUint32(24,rate,true);h.setUint32(28,rate*2,true);h.setUint16(32,2,true);h.setUint16(34,16,true);w(36,'data');h.setUint32(40,pcm.length*2,true);return{blob:new Blob([h,pcm],{type:'audio/wav'}),ext:'wav'}}
+async function save({blob,ext},name){const filename=name+'.'+ext;if(window.claude){if(!dl)return say('이 화면에서는 파일 저장을 쓸 수 없습니다. 브라우저에서 페이지를 열어 주세요.');try{await dl.save({filename,data:blob});say(filename+' 저장 완료')}catch(e){say('저장하지 못했습니다 ('+e.code+')')}return}const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=filename;a.click()}
+let tap=null,count=0;
+$('rec').onclick=()=>{wake();if(tap){const {node,from,mute,chunks,name}=tap;tap=null;from.disconnect(node);node.disconnect();mute.disconnect();$('rec').classList.remove('rec');$('rec').textContent='● 연주 녹음';$('time').textContent='';
+const all=new Float32Array(chunks.reduce((s,c)=>s+c.length,0));let p=0;chunks.forEach(c=>{all.set(c,p);p+=c.length});if(!all.length)return;const file=encode(all,SR),title=name+'-'+(++count);if(count===1)$('list').textContent='';const li=el('li',$('list'));el('b',li,title);const au=el('audio',li);au.controls=true;au.src=URL.createObjectURL(file.blob);el('button',li,file.ext.toUpperCase()+' 파일 저장').onclick=()=>save(file,title);return}
+const name=cur,from=bus[cur],node=AC.createScriptProcessor(4096,1,1),mute=AC.createGain(),chunks=[],t0=Date.now();mute.gain.value=0;node.onaudioprocess=e=>{chunks.push(new Float32Array(e.inputBuffer.getChannelData(0)));$('time').textContent=name+' 녹음 중 '+((Date.now()-t0)/1000|0)+'초'};from.connect(node);node.connect(mute).connect(AC.destination);tap={node,from,mute,chunks,name};$('rec').classList.add('rec');$('rec').textContent='■ 녹음 끝내기'};
+</script></body></html>
